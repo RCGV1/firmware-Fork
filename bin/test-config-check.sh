@@ -833,6 +833,19 @@ else
 	echo "  skip  unsupported display panel is refused (this build has HUB75 support)"
 fi
 
+assert "numeric KISS endpoint is accepted without local radio pins" 0 kiss.yaml check \
+	"Module            : kiss" "0 errors, 0 warnings"
+assert "KISS settings serialize for reuse" 0 kiss.yaml yaml \
+	"Module: kiss" "TcpPort: 8001" "Source: N0CALL-1" "Port: 12"
+assert "invalid KISS settings are reported" 1 kiss-invalid.yaml check \
+	"Invalid Lora.KISS"
+assert "invalid KISS settings are refused on normal startup" 1 kiss-invalid.yaml normal \
+	"Invalid KISS configuration"
+assert "misspelled nested KISS key is reported" 1 kiss-unknown-key.yaml check \
+	"unknown key Lora.KISS.TCPPort" "Invalid Lora.KISS"
+assert "non-map KISS configuration is reported" 1 kiss-invalid-shape.yaml check \
+	"Lora.KISS must be a mapping"
+
 echo
 TOTAL=$((PASS + FAIL))
 if [[ $FAIL -eq 0 ]]; then

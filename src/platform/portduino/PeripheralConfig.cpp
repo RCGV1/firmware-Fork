@@ -169,7 +169,8 @@ std::vector<std::string> peripheralProblems()
 
     std::map<std::string, std::string> spidevOwner;
     const bool loraOnSpidev = portduino_config.lora_spi_dev.rfind("/dev/spidev", 0) == 0 &&
-                              portduino_config.lora_module != use_transparent && portduino_config.lora_module != use_simradio;
+                              portduino_config.lora_module != use_transparent && portduino_config.lora_module != use_kiss &&
+                              portduino_config.lora_module != use_simradio;
     if (loraOnSpidev)
         spidevOwner[spidevKey(portduino_config.lora_spi_dev)] = "Lora";
     if (displayOnSpi())
@@ -200,7 +201,8 @@ std::vector<std::string> peripheralProblems()
         pinOwner[byLine] = owner;
         return "";
     };
-    const bool loraPinsUnused = portduino_config.lora_spi_dev == "ch341" || portduino_config.lora_module == use_transparent;
+    const bool loraPinsUnused = portduino_config.lora_spi_dev == "ch341" ||
+                                (portduino_config.lora_module == use_transparent || portduino_config.lora_module == use_kiss);
     for (const auto *pin : portduino_config.all_pins)
         if (pin->enabled && !(loraPinsUnused && pin->config_section == "Lora"))
             claim(*pin, pin->config_section + "." + pin->config_name);

@@ -1,0 +1,10 @@
+Lora:
+  Module: kiss
+  KISS:
+    Address: 127.0.0.1
+    TcpPort: 8001
+    Source: N0CALL-1
+    Port: 12
+General:
+  ConfigDirectory: ""
+  AvailableDirectory: ""

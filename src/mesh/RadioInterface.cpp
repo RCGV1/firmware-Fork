@@ -28,6 +28,7 @@
 #include <string.h>
 
 #ifdef ARCH_PORTDUINO
+#include "platform/portduino/KissRadio.h"
 #include "platform/portduino/PortduinoGlue.h"
 #include "platform/portduino/SimRadio.h"
 #include "platform/portduino/TransparentRadio.h"
@@ -392,6 +393,22 @@ std::unique_ptr<RadioInterface> initLoRa()
 #endif
 
 #ifdef ARCH_PORTDUINO
+    if (portduino_config.lora_module == use_kiss) {
+#if HAS_KISS_RADIO
+        const auto &settings = portduino_config.kiss;
+        auto link = makeKissTcpLink(settings.address, settings.tcpPort);
+        rIf = std::make_unique<KissRadio>(std::move(link), settings);
+        if (!rIf->init()) {
+            LOG_ERROR("Invalid KISS configuration: numeric Address, TcpPort, Source and valid timing/port are required");
+            exit(EXIT_FAILURE);
+        }
+        return rIf;
+#else
+        LOG_ERROR("KISS is supported only on POSIX native hosts");
+        exit(EXIT_FAILURE);
+#endif
+    }
+
     if (portduino_config.lora_module == use_transparent) {
 #if HAS_TRANSPARENT_RADIO
         std::unique_ptr<TransparentLink> link = makeTransparentLink(portduino_config.lora_transparent_device);

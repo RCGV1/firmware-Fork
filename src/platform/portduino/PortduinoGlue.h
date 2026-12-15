@@ -1,4 +1,5 @@
 #pragma once
+#include "KissConfig.h"
 #include <array>
 #include <cctype>
 #include <fstream>
@@ -71,7 +72,8 @@ enum lora_module_enum {
     use_lr1121,
     use_llcc68,
     use_lr2021,
-    use_transparent
+    use_transparent,
+    use_kiss
 };
 
 // RF switch modes as the YAML names them; each family supports a different subset. The neutral
@@ -173,7 +175,8 @@ extern struct portduino_config_struct {
     std::map<lora_module_enum, std::string> loraModules = {
         {use_simradio, "sim"},  {use_autoconf, "auto"}, {use_rf95, "RF95"},     {use_sx1262, "sx1262"},
         {use_sx1268, "sx1268"}, {use_sx1280, "sx1280"}, {use_lr1110, "lr1110"}, {use_lr1120, "lr1120"},
-        {use_lr1121, "lr1121"}, {use_llcc68, "LLCC68"}, {use_lr2021, "lr2021"}, {use_transparent, "transparent"}};
+        {use_lr1121, "lr1121"}, {use_llcc68, "LLCC68"}, {use_lr2021, "lr2021"}, {use_transparent, "transparent"},
+        {use_kiss, "kiss"}};
 
     std::map<screen_modules, std::string> screen_names = {{x11, "X11"},         {fb, "FB"},           {st7789, "ST7789"},
                                                           {st7735, "ST7735"},   {st7735s, "ST7735S"}, {st7796, "ST7796"},
@@ -181,6 +184,7 @@ extern struct portduino_config_struct {
                                                           {ili9488, "ILI9488"}, {hx8357d, "HX8357D"}, {hub75, "HUB75"}};
 
     lora_module_enum lora_module;
+    KissRadioConfig kiss;
     bool has_rfswitch_table = false;
     // The table as written: rfswitch_dio_num[i] is the DIO number for pin slot i (-1 = none),
     // rfswitch_mode_high[m] has bit i set when slot i is HIGH in mode m.
@@ -401,6 +405,18 @@ extern struct portduino_config_struct {
         // Lora
         out << YAML::Key << "Lora" << YAML::Value << YAML::BeginMap;
         out << YAML::Key << "Module" << YAML::Value << loraModules[lora_module];
+        if (lora_module == use_kiss) {
+            out << YAML::Key << "KISS" << YAML::Value << YAML::BeginMap;
+            out << YAML::Key << "Address" << YAML::Value << kiss.address;
+            out << YAML::Key << "TcpPort" << YAML::Value << kiss.tcpPort;
+            out << YAML::Key << "Source" << YAML::Value << kiss.source;
+            out << YAML::Key << "Destination" << YAML::Value << kiss.destination;
+            out << YAML::Key << "Port" << YAML::Value << kiss.port;
+            out << YAML::Key << "Bitrate" << YAML::Value << kiss.bitrate;
+            out << YAML::Key << "TxDelayMs" << YAML::Value << kiss.txDelayMs;
+            out << YAML::Key << "TxTailMs" << YAML::Value << kiss.txTailMs;
+            out << YAML::EndMap;
+        }
         if (lora_module == use_transparent)
             out << YAML::Key << "TransparentDevice" << YAML::Value << lora_transparent_device;
 

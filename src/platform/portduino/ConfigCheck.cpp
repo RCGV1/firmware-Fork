@@ -4,6 +4,7 @@
 
 #include "configuration.h"
 
+#include "KissRadio.h"
 #include "PeripheralConfig.h"
 #include "PortduinoGlue.h"
 #include "TransparentLink.h"
@@ -75,6 +76,7 @@ const std::map<std::string, std::set<std::string>> &fixedSchema()
           "USB_VID",
           "USB_Serialnum",
           "TransparentDevice",
+          "KISS",
           "IgnoreRelayNodes",
           "CS",
           "IRQ",
@@ -632,6 +634,14 @@ const std::map<std::string, ValueSpec> &fixedValueSpecs()
         {"Lora.USB_VID", {kInt, false}},
         {"Lora.USB_Serialnum", {kString, false}},
         {"Lora.TransparentDevice", {kString, false}},
+        {"Lora.KISS.Address", {kString, false}},
+        {"Lora.KISS.TcpPort", {kInt, false}},
+        {"Lora.KISS.Source", {kString, false}},
+        {"Lora.KISS.Destination", {kString, false}},
+        {"Lora.KISS.Port", {kInt, false}},
+        {"Lora.KISS.Bitrate", {kInt, false}},
+        {"Lora.KISS.TxDelayMs", {kInt, false}},
+        {"Lora.KISS.TxTailMs", {kInt, false}},
         {"General.MaxNodes", {kInt, false}},
         {"General.MaxMessageQueue", {kInt, false}},
         {"General.APIPort", {kInt, false}},
@@ -1120,6 +1130,21 @@ void checkSection(const std::string &file, const std::string &section, const YAM
         }
 
         checkValueType(file, section + "." + key, value, findings);
+        if (section == "Lora" && key == "KISS") {
+            if (!value.IsMap()) {
+                findings.push_back({kError, file, lineOf(value), "Lora.KISS must be a mapping"});
+                continue;
+            }
+            const std::set<std::string> keys = {"Address", "TcpPort", "Source",    "Destination",
+                                                "Port",    "Bitrate", "TxDelayMs", "TxTailMs"};
+            for (const auto &field : value) {
+                const std::string name = field.first.as<std::string>("");
+                if (!keys.count(name))
+                    findings.push_back({kWarn, file, lineOf(field.first), "unknown key Lora.KISS." + name});
+                else
+                    checkValueType(file, "Lora.KISS." + name, field.second, findings);
+            }
+        }
 
         if (section == "Lora" && key == "rfswitch_table") {
             checkRfSwitchTable(file, value, findings);
@@ -1353,7 +1378,7 @@ void checkPinValues(std::vector<Finding> &findings)
                                    "non-numeric value, or a stray line folded into it by YAML indentation"});
     };
 
-    const bool loraPinsUnused = portduino_config.lora_module == use_transparent; // startup never claims them
+    const bool loraPinsUnused = (portduino_config.lora_module == use_transparent || portduino_config.lora_module == use_kiss);
     for (const auto *pin : portduino_config.all_pins)
         if (pin->enabled && pin->pin < 0 && !(loraPinsUnused && pin->config_section == "Lora"))
             report(pin->config_section + "." + pin->config_name);
@@ -1369,6 +1394,16 @@ void checkMergedConfig(const PathIndex &paths, std::vector<Finding> &findings)
 {
     const std::string merged = "(merged configuration)";
 
+    if (portduino_config.lora_module == use_kiss) {
+#if HAS_KISS_RADIO
+        if (!portduino_config.kiss.valid())
+            findings.push_back({kError, merged, 0,
+                                "Invalid Lora.KISS: require numeric Address, TcpPort 1-65535, Source, Destination, Port 0-15, "
+                                "Bitrate 300-1000000 and TxDelayMs/TxTailMs 0-10000"});
+#else
+        findings.push_back({kError, merged, 0, "KISS requires a POSIX native host"});
+#endif
+    }
     checkPinValues(findings);
     for (const auto &problem : peripheralProblems())
         findings.push_back({kError, merged, 0, problem});
@@ -1664,7 +1699,7 @@ void printSummary()
                                                         : "DIO" + std::to_string(kLr20x0DefaultIrqDio) + " (radio default)")
                   << "\n";
 
-    if (portduino_config.lora_module == use_transparent)
+    if (portduino_config.lora_module == use_transparent || portduino_config.lora_module == use_kiss)
         return; // no local radio: startup claims no Lora lines
 
     // A ch341 adapter's Lora pins are adapter indexes handed to Ch341Hal, not gpiochip lines

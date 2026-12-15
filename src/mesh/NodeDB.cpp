@@ -4967,7 +4967,7 @@ bool NodeDB::generateCryptoKeyPair(const uint8_t *privateKey)
     // key for plaintext signatures, even though the key is never used for PKI encryption.
     bool regionBlocksKeygen = config.lora.region == meshtastic_Config_LoRaConfig_RegionCode_UNSET;
 #if ARCH_PORTDUINO
-    if (portduino_config.lora_module == use_simradio)
+    if (portduino_config.lora_module == use_simradio || portduino_config.lora_module == use_kiss)
         regionBlocksKeygen = false;
 #endif
     if (regionBlocksKeygen) {

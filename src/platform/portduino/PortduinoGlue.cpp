@@ -930,7 +930,8 @@ void portduinoSetup()
     gpioInit(max_GPIO + 1); // Done here so we can inform Portduino how many GPIOs we need.
 
     // A ch341 adapter drives its Lora pins over USB, and a transparent radio has none here: leave those lines alone.
-    const bool loraPinsUnused = portduino_config.lora_spi_dev == "ch341" || portduino_config.lora_module == use_transparent;
+    const bool loraPinsUnused = portduino_config.lora_spi_dev == "ch341" ||
+                                (portduino_config.lora_module == use_transparent || portduino_config.lora_module == use_kiss);
 
     // Need to bind all the configured GPIO pins so they're not simulated
     // TODO: If one of these fails, we should log and terminate
@@ -982,7 +983,8 @@ void portduinoSetup()
 #endif
 
     // In one test, this dance seemed necessary to trigger the pin to detect properly.
-    if (portduino_config.lora_pa_detect_pin.enabled && portduino_config.lora_module != use_transparent) {
+    if (portduino_config.lora_pa_detect_pin.enabled && portduino_config.lora_module != use_transparent &&
+        portduino_config.lora_module != use_kiss) {
         pinMode(portduino_config.lora_pa_detect_pin.pin, INPUT_PULLDOWN);
         sleep(1);
         if (digitalRead(portduino_config.lora_pa_detect_pin.pin) == LOW) {
@@ -1174,6 +1176,25 @@ bool applyConfig(YAML::Node yamlConfig)
                     exit(EXIT_FAILURE);
                 }
             }
+            if (const auto kiss = yamlConfig["Lora"]["KISS"]) {
+                auto &settings = portduino_config.kiss;
+                if (kiss["Address"])
+                    settings.address = kiss["Address"].as<std::string>();
+                if (kiss["TcpPort"])
+                    settings.tcpPort = kiss["TcpPort"].as<int>();
+                if (kiss["Source"])
+                    settings.source = kiss["Source"].as<std::string>();
+                if (kiss["Destination"])
+                    settings.destination = kiss["Destination"].as<std::string>();
+                if (kiss["Port"])
+                    settings.port = kiss["Port"].as<int>();
+                if (kiss["Bitrate"])
+                    settings.bitrate = kiss["Bitrate"].as<int>();
+                if (kiss["TxDelayMs"])
+                    settings.txDelayMs = kiss["TxDelayMs"].as<int>();
+                if (kiss["TxTailMs"])
+                    settings.txTailMs = kiss["TxTailMs"].as<int>();
+            }
             if (yamlConfig["Lora"]["TransparentDevice"])
                 portduino_config.lora_transparent_device = yamlConfig["Lora"]["TransparentDevice"].as<std::string>("");
             if (yamlConfig["Lora"]["SX126X_MAX_POWER"])
@@ -1205,7 +1226,8 @@ bool applyConfig(YAML::Node yamlConfig)
             }
 
             if (portduino_config.lora_module != use_autoconf && portduino_config.lora_module != use_simradio &&
-                portduino_config.lora_module != use_transparent && !portduino_config.force_simradio) {
+                portduino_config.lora_module != use_transparent && portduino_config.lora_module != use_kiss &&
+                !portduino_config.force_simradio) {
                 portduino_config.dio2_as_rf_switch = yamlConfig["Lora"]["DIO2_AS_RF_SWITCH"].as<bool>(false);
                 portduino_config.dio3_tcxo_voltage = yamlConfig["Lora"]["DIO3_TCXO_VOLTAGE"].as<float>(0) * 1000;
                 if (portduino_config.dio3_tcxo_voltage == 0 && yamlConfig["Lora"]["DIO3_TCXO_VOLTAGE"].as<bool>(false)) {
@@ -1267,7 +1289,7 @@ bool applyConfig(YAML::Node yamlConfig)
             portduino_config.lora_usb_vid = yamlConfig["Lora"]["USB_VID"].as<int>(0x1A86);
 
             portduino_config.lora_spi_dev = yamlConfig["Lora"]["spidev"].as<std::string>("spidev0.0");
-            if (portduino_config.lora_module == use_transparent) {
+            if ((portduino_config.lora_module == use_transparent || portduino_config.lora_module == use_kiss)) {
                 portduino_config.lora_spi_dev = ""; // the radio is on the other node, so leave the SPI bus alone
             } else if (portduino_config.lora_spi_dev != "ch341") {
                 if (portduino_config.lora_spi_dev.rfind("/dev/", 0) != 0)

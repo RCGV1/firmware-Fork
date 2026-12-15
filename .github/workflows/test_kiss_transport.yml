@@ -1,0 +1,87 @@
+name: AX.25 and KISS transport
+
+on:
+  pull_request:
+    paths:
+      - src/mesh/transport/**
+      - src/platform/portduino/Kiss*
+      - src/platform/portduino/PortduinoGlue.*
+      - src/platform/portduino/ConfigCheck.cpp
+      - src/platform/portduino/PeripheralConfig.cpp
+      - src/mesh/RadioInterface.*
+      - src/mesh/NodeDB.cpp
+      - src/main.cpp
+      - test/test_ax25_ui_codec/**
+      - test/test_kiss_codec/**
+      - test/test_kiss_radio/**
+      - test/fixtures/portduino-config/kiss*.yaml
+      - bin/test-config-check.sh
+      - tools/kiss/**
+      - .github/workflows/test_kiss_transport.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-messaging:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/setup-native
+      - name: Install KISS validation dependencies
+        run: python -m pip install -r tools/kiss/requirements.txt
+      - name: Build sanitized native daemon
+        run: platformio run -e coverage
+      - name: Validate native configuration parsing
+        run: ./bin/test-config-check.sh .pio/build/coverage/meshtasticd
+      - name: Validate real native messaging over the virtual KISS medium
+        run: python -u tools/kiss/validate_meshtasticd.py --binary .pio/build/coverage/meshtasticd --output .pio/kiss-live
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: kiss-native-messaging
+          path: |
+            .pio/kiss-live/results.json
+            .pio/kiss-live/medium.log
+            .pio/kiss-live/*/daemon.log
+  codecs-and-tools:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install Python test dependencies
+        run: python -m pip install -r tools/kiss/requirements.txt
+      - name: Select Clang on Linux
+        if: runner.os == 'Linux'
+        run: |
+          echo "CC=clang" >> "$GITHUB_ENV"
+          echo "CXX=clang++" >> "$GITHUB_ENV"
+      - name: Install macOS tools
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm direwolf
+          echo "CC=$(brew --prefix llvm)/bin/clang" >> "$GITHUB_ENV"
+          echo "CXX=$(brew --prefix llvm)/bin/clang++" >> "$GITHUB_ENV"
+      - name: Build and test codecs with sanitizers
+        run: |
+          cmake -S tools/kiss -B .pio/kiss-codecs -DKISS_FUZZER=ON
+          cmake --build .pio/kiss-codecs -j 4
+          ctest --test-dir .pio/kiss-codecs --output-on-failure --timeout 30
+          .pio/kiss-codecs/fuzz_codecs -runs=100000 -max_len=4096
+      - name: Test TCP simulator and mocked Bluetooth bridge
+        run: python -m pytest -c tools/kiss/pytest.ini tools/kiss/tests
+      - name: Check independent AX.25, KISS and AFSK interoperability
+        if: runner.os == 'macOS'
+        run: |
+          git clone --depth 1 --branch 1.8.1 https://github.com/wb2osz/direwolf .pio/direwolf-source
+          python tools/kiss/validate_direwolf.py --direwolf .pio/direwolf-source --codec-fixture .pio/kiss-codecs/codec_fixture --output .pio/kiss-direwolf

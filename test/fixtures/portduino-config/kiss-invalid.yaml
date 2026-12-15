@@ -1,0 +1,11 @@
+Lora:
+  Module: kiss
+  KISS:
+    Address: 127.0.0.1
+    TcpPort: 0
+    Source: BAD CALL
+    Port: 16
+    Bitrate: 0
+General:
+  ConfigDirectory: ""
+  AvailableDirectory: ""
