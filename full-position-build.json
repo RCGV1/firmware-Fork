@@ -1,0 +1,8 @@
+{
+  "upstream": "meshtastic/firmware",
+  "upstream_commit": "24904d026546b3cab49344010a1948474e725d2f",
+  "upstream_ref": "v2.8.4.24904d0",
+  "track": "release",
+  "policy": "677f632a2e",
+  "tag": "release-v2.8.4.24904d0-p677f632a2e"
+}
