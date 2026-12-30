@@ -855,14 +855,20 @@ static void test_takTrackerPli_belowFullPrecision_sendsNothing()
     assertNoPositionSent();
 }
 
-// Configured at full precision, but a public key caps the channel's precision.
-static void test_takTrackerPli_publicChannel_sendsNothing()
+static void test_takTrackerPli_publicChannel_requiresFullPrecision()
 {
     installTakTracker();
-    setPrimaryPrecision(32);
+    setPrimaryPrecision(31);
     usePublicPrimaryKey();
     TEST_ASSERT_FALSE(gateModule->sendOurPosition(NODENUM_BROADCAST, false, 0));
     assertNoPositionSent();
+
+    setPrimaryPrecision(32);
+    TEST_ASSERT_TRUE(gateModule->sendOurPosition(NODENUM_BROADCAST, false, 0));
+    meshtastic_TAKPacketV2 tak;
+    TEST_ASSERT_TRUE(sentTakPli(tak));
+    TEST_ASSERT_EQUAL_INT32(407825770, tak.latitude_i);
+    TEST_ASSERT_EQUAL_INT32(-1192084390, tak.longitude_i);
 }
 
 // Only the channel the PLI goes out on matters: a public primary does not block a private full-precision secondary.
@@ -965,7 +971,7 @@ void setup()
     RUN_TEST(test_trySmartBroadcast_sharingOff_isQuiet);
     RUN_TEST(test_takTrackerPli_fullPrecisionPrivateChannel_sendsExactFix);
     RUN_TEST(test_takTrackerPli_belowFullPrecision_sendsNothing);
-    RUN_TEST(test_takTrackerPli_publicChannel_sendsNothing);
+    RUN_TEST(test_takTrackerPli_publicChannel_requiresFullPrecision);
     RUN_TEST(test_takTrackerPli_privateSecondaryBesidePublicPrimary_sendsExactFix);
     RUN_TEST(test_takTrackerPli_sendOnCoarserChannel_sendsNothing);
     RUN_TEST(test_takTrackerPli_belowFullPrecision_phoneStillGetsPosition);
