@@ -1,0 +1,8 @@
+{
+  "upstream": "meshtastic/firmware",
+  "upstream_commit": "b4b1c9b81ec910b263e1d5b95d1bc0b029f8f5da",
+  "upstream_ref": "b4b1c9b81ec910b263e1d5b95d1bc0b029f8f5da",
+  "track": "develop",
+  "policy": "875a0b87f0",
+  "tag": "develop-b4b1c9b81ec9-p875a0b87f0"
+}
