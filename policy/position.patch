@@ -44,7 +44,7 @@ diff --git a/src/modules/AdminModule.cpp b/src/modules/AdminModule.cpp
 index 3b5ab8d..22d3e6e 100644
 --- a/src/modules/AdminModule.cpp
 +++ b/src/modules/AdminModule.cpp
-@@ -1404,13 +1404,10 @@ void AdminModule::handleSetChannel(const meshtastic_Channel &cc)
+@@ -1404,7 +1404,5 @@ void AdminModule::handleSetChannel(const meshtastic_Channel &cc)
      if (channels.ensureLicensedOperation()) {
          warnLicensedMode();
      }
@@ -53,6 +53,7 @@ index 3b5ab8d..22d3e6e 100644
 -    // running the clamp first could evaluate secondaries against the previous primary and skip the clamp/warning.
 +    // Resolve inherited event-channel keys against the updated primary before enforcing precision policy.
      channels.onConfigChanged(); // tell the radios about this change
+@@ -1411,6 +1409,5 @@ void AdminModule::handleSetChannel(const meshtastic_Channel &cc)
  
 -    // Persist the public-key precision clamp for all channels that may be affected (e.g. secondaries
 -    // that inherit a now-public primary key) and warn the client once if anything was coarsened.
@@ -90,10 +91,7 @@ index e13a561..10ffdbc 100644
  
      ProcessMessage r1 = module.handleReceived(first);
      ProcessMessage r2 = module.handleReceived(second);
-@@ -3477,7 +3474,7 @@ TM_TEST_ENTRY void setup()
-     RUN_TEST(test_tm_positionDedup_continuousDuplicatesStillRefresh);
-     RUN_TEST(test_tm_positionDedup_intervalZero_neverDrops);
-     RUN_TEST(test_tm_positionDedup_precisionAbove32_usesDefaultPrecision);
+@@ -3480,4 +3477,4 @@ TM_TEST_ENTRY void setup()
 -    RUN_TEST(test_tm_positionDedup_distinctAtClampedChannelPrecision);
 +    RUN_TEST(test_tm_positionDedup_distinctAtFullChannelPrecision);
      RUN_TEST(test_tm_positionDedup_precisionZero_channelFallsBackToDefault);
