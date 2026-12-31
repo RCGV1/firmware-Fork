@@ -85,6 +85,31 @@ def customize(root):
     regression.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(CONTROL / "policy/test_main.cpp", regression)
     fix_legacy_rp_package_names(root)
+    pin_lovyangfx(root)
+
+
+# PlatformIO removed these releases. Use the original tag commits for each board.
+LOVYANGFX = {
+    "1.2.21": "4e689dba65135c2d91b180dc0a27a3cedebcfb5e",
+    "1.2.26": "3f78b7058fca0fd1fc1ddb32f75a18262e01d440",
+    "1.2.28": "45dc36beb61f67dfd33a19954a1227acb02cad25",
+    "1.2.33": "777b345dfffcef83e2e24cc12e4d4fd9eda36e93",
+    "1.2.35": "1b87851ce2890ee36c97a3e79dbfb6e3a3e725df",
+}
+
+
+def pin_lovyangfx(root):
+    def archive(match):
+        sha = LOVYANGFX.get(match[2])
+        if not sha:
+            return match[0]
+        return f"{match[1]}https://github.com/lovyan03/LovyanGFX/archive/{sha}.zip"
+
+    for path in (root / "variants").rglob("*.ini"):
+        text = path.read_text()
+        updated = re.sub(r"(?m)^([ \t]*)lovyan03/LovyanGFX@([0-9.]+)(?=[ \t]*(?:[;#]|$))", archive, text)
+        if updated != text:
+            path.write_text(updated)
 
 
 def fix_legacy_rp_package_names(root):

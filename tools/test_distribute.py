@@ -10,6 +10,20 @@ import distribute
 
 
 class DistributionTests(unittest.TestCase):
+    def test_lovyangfx_only_replaces_exact_removed_pins(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "variants/board/platformio.ini"
+            path.parent.mkdir(parents=True)
+            unchanged = ("other/lib@1.2.21\n# lovyan03/LovyanGFX@1.2.21\n"
+                         "lovyan03/LovyanGFX@1.2.210\nlovyan03/LovyanGFX@1.2.21-extra\n"
+                         "x-lovyan03/LovyanGFX@1.2.21\n")
+            path.write_text("  lovyan03/LovyanGFX@1.2.21 ; board pin\n" + unchanged)
+            for _ in range(2):
+                distribute.pin_lovyangfx(root)
+                self.assertEqual(path.read_text(), "  https://github.com/lovyan03/LovyanGFX/archive/"
+                                 "4e689dba65135c2d91b180dc0a27a3cedebcfb5e.zip ; board pin\n" + unchanged)
+
     def test_bootstrap_includes_latest_stable_prerelease_and_develop(self):
         releases = [
             dict(tag_name="v3", draft=True, prerelease=True, published_at="2026-11-01T00:00:00Z"),
