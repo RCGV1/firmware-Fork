@@ -86,10 +86,46 @@ def customize(root):
     shutil.copyfile(CONTROL / "policy/test_main.cpp", regression)
     fix_legacy_rp_package_names(root)
     pin_lovyangfx(root)
+    adapt_tak_precision_test(root)
+
+
+def adapt_tak_precision_test(root):
+    path = root / "test/test_position_module/test_main.cpp"
+    old = "test_takTrackerPli_publicChannel_sendsNothing"
+    if not path.exists() or old not in (text := path.read_text()):
+        return
+    before = """// Configured at full precision, but a public key caps the channel's precision.
+static void test_takTrackerPli_publicChannel_sendsNothing()
+{
+    installTakTracker();
+    setPrimaryPrecision(32);
+    usePublicPrimaryKey();
+    TEST_ASSERT_FALSE(gateModule->sendOurPosition(NODENUM_BROADCAST, false, 0));
+    assertNoPositionSent();
+}"""
+    after = """static void test_takTrackerPli_publicChannel_requiresFullPrecision()
+{
+    installTakTracker();
+    setPrimaryPrecision(31);
+    usePublicPrimaryKey();
+    TEST_ASSERT_FALSE(gateModule->sendOurPosition(NODENUM_BROADCAST, false, 0));
+    assertNoPositionSent();
+
+    setPrimaryPrecision(32);
+    TEST_ASSERT_TRUE(gateModule->sendOurPosition(NODENUM_BROADCAST, false, 0));
+    meshtastic_TAKPacketV2 tak;
+    TEST_ASSERT_TRUE(sentTakPli(tak));
+    TEST_ASSERT_EQUAL_INT32(407825770, tak.latitude_i);
+    TEST_ASSERT_EQUAL_INT32(-1192084390, tak.longitude_i);
+}"""
+    if text.count(before) != 1 or text.count(f"RUN_TEST({old});") != 1:
+        raise ValueError("Review changed upstream TAK precision test")
+    path.write_text(text.replace(before, after).replace(old, "test_takTrackerPli_publicChannel_requiresFullPrecision"))
 
 
 # PlatformIO removed these releases. Use the original tag commits for each board.
 LOVYANGFX = {
+    "1.2.0": "55a0f66d9278faa596c8d51a8e8a3e537dd8f44f",
     "1.2.21": "4e689dba65135c2d91b180dc0a27a3cedebcfb5e",
     "1.2.26": "3f78b7058fca0fd1fc1ddb32f75a18262e01d440",
     "1.2.28": "45dc36beb61f67dfd33a19954a1227acb02cad25",
